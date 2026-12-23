@@ -1,3 +1,4 @@
+
 name: Android APK Build
 
 on:
@@ -16,6 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,10 +46,49 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install buildozer cython
 
+      # Include shared Python modules in Android source
+      - name: Copy shared core into Android project
+        run: |
+          rm -rf android/shared_core
+          cp -r shared_core android/shared_core
+          ls -la android/shared_core
+
+      # Initialize SDK and download required components
+      - name: Initialize Android SDK
+        working-directory: android
+        run: |
+          buildozer android debug || true
+
+      - name: Install stable Android SDK components
+        run: |
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          SDKMANAGER="$SDK_ROOT/tools/bin/sdkmanager"
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "SDK Manager not found"
+            find "$SDK_ROOT" -name sdkmanager -type f
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" \
+            --sdk_root="$SDK_ROOT" \
+            --licenses
+
+          "$SDKMANAGER" \
+            --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+          echo "Installed build tools:"
+          ls "$SDK_ROOT/build-tools"
+
+      # Build APK
       - name: Build debug APK
         working-directory: android
         run: buildozer android debug
 
+      # Upload APK
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
