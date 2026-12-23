@@ -1,0 +1,3 @@
+# Keep this list conservative until each dependency is verified with
+# python-for-android/Buildozer on the target Android ABI.
+kivy
